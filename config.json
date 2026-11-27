@@ -1,0 +1,8 @@
+{
+  "model": {
+    "modulus": 113,
+    "embedding_dim": 128,
+    "hidden_dim": 512,
+    "bias": false
+  }
+}
