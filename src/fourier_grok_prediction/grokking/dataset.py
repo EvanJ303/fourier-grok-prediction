@@ -3,12 +3,11 @@ from torch import Tensor
 
 
 def generate_dataset(modulus: int) -> Tensor:
-    """Return one [a, b, (a + b) % modulus] row for each ordered residue pair."""
+    """Return one [a, b, (a + b) % modulus] row per residue pair with a <= b."""
     if modulus <= 0:
         raise ValueError('modulus must be positive')
 
-    residues = torch.arange(modulus, dtype=torch.long)
-    operands = torch.cartesian_prod(residues, residues)
+    operands = torch.triu_indices(modulus, modulus, dtype=torch.long).T
     targets = operands.sum(dim=1, keepdim=True) % modulus
     return torch.cat((operands, targets), dim=1)
 

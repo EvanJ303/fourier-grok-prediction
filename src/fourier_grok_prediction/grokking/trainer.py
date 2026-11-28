@@ -28,7 +28,9 @@ class Trainer:
 
         self.model = model.to(self.device)
         self.optimizer = torch.optim.Adam(
-            self.model.parameters(), lr=training_config.get('learning_rate', 0.001)
+            self.model.parameters(),
+            lr=training_config.get('learning_rate', 0.001),
+            weight_decay=training_config.get('weight_decay', 0.0),
         )
 
         if isinstance(train_dataset, torch.Tensor):
@@ -66,7 +68,7 @@ class Trainer:
         self.train_accuracy = sum(accuracies) / len(accuracies)
         self.step += 1
         if self.step % self._train_metrics.maxlen == 0:
-            self._evaluate_test_set()
+            self.evaluate_test_set()
 
     @torch.no_grad()
     def eval(self, inputs, targets):
@@ -77,7 +79,7 @@ class Trainer:
         return F.cross_entropy(logits, targets), logits
 
     @torch.no_grad()
-    def _evaluate_test_set(self):
+    def evaluate_test_set(self):
         was_training = self.model.training
         self.model.eval()
         total_loss = 0.0
@@ -108,5 +110,10 @@ class Trainer:
             for inputs, targets in self.train_loader:
                 self.train_step(inputs, targets)
 
-            torch.save(self.model.state_dict(), self.checkpoint_path)
+            temporary_path = self.checkpoint_path.with_suffix(self.checkpoint_path.suffix + '.tmp')
+            try:
+                torch.save(self.model.state_dict(), temporary_path)
+                temporary_path.replace(self.checkpoint_path)
+            finally:
+                temporary_path.unlink(missing_ok=True)
             print(f'Model checkpoint saved at {self.checkpoint_path}')

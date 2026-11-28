@@ -8,7 +8,9 @@
   "training": {
     "batch_size": 512,
     "learning_rate": 0.001,
-    "checkpoint_path": "model_checkpoint.pt",
+    "weight_decay": 0.01,
+    "data_path": "data",
+    "train_fraction": 0.5,
     "num_epochs": 1000,
     "metrics_window": 100
   },
