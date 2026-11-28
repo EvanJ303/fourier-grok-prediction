@@ -7,6 +7,7 @@
   },
   "training": {
     "batch_size": 512,
+    "learning_rate": 0.001,
     "checkpoint_path": "model_checkpoint.pt",
     "num_epochs": 1000,
     "metrics_window": 100

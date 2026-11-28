@@ -3,6 +3,7 @@ from collections import deque
 from pathlib import Path
 
 import torch
+import torch.nn.functional as F
 from torch.utils.data import DataLoader, TensorDataset
 
 DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[3] / 'config.json'
@@ -10,31 +11,26 @@ DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[3] / 'config.json'
 
 class Trainer:
     def __init__(
-        self, model, optimizer, loss_fn, train_dataset, test_dataset, batch_size, checkpoint_path,
+        self, model, train_dataset, test_dataset, batch_size=None, checkpoint_path=None,
         *, config_path: str | Path = DEFAULT_CONFIG_PATH,
     ):
+        if checkpoint_path is None:
+            raise TypeError('checkpoint_path is required')
         with Path(config_path).open(encoding='utf-8') as config_file:
-            metrics_window = json.load(config_file)['training']['metrics_window']
+            training_config = json.load(config_file)['training']
+        metrics_window = training_config['metrics_window']
         if type(metrics_window) is not int or metrics_window < 1:
             raise ValueError('training.metrics_window must be a positive integer')
+        if batch_size is None:
+            batch_size = training_config['batch_size']
 
         self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
-        original_parameters = tuple(model.parameters())
-        original_devices = tuple(param.device for param in original_parameters)
         self.model = model.to(self.device)
-        self.optimizer = optimizer
-        parameters = tuple(self.model.parameters())
-        parameters_replaced = any(old is not new for old, new in zip(original_parameters, parameters))
-        device_changed = original_devices != tuple(param.device for param in parameters)
-        if parameters_replaced or device_changed:
-            # Rebind parameters and let PyTorch restore optimizer state on their devices.
-            replacements = dict(zip(original_parameters, parameters))
-            state = optimizer.state_dict()
-            for group in optimizer.param_groups:
-                group['params'] = [replacements.get(param, param) for param in group['params']]
-            optimizer.load_state_dict(state)
-        self.loss_fn = loss_fn.to(self.device) if isinstance(loss_fn, torch.nn.Module) else loss_fn
+        self.optimizer = torch.optim.Adam(
+            self.model.parameters(), lr=training_config.get('learning_rate', 0.001)
+        )
+
         if isinstance(train_dataset, torch.Tensor):
             train_dataset = TensorDataset(train_dataset[:, :2], train_dataset[:, 2])
         if isinstance(test_dataset, torch.Tensor):
@@ -59,7 +55,7 @@ class Trainer:
         self.optimizer.zero_grad()
         logits = self.model(inputs)
 
-        loss = self.loss_fn(logits, targets)
+        loss = F.cross_entropy(logits, targets)
         loss.backward()
 
         self.optimizer.step()
@@ -78,7 +74,7 @@ class Trainer:
 
     def _eval_batch(self, inputs, targets):
         logits = self.model(inputs)
-        return self.loss_fn(logits, targets), logits
+        return F.cross_entropy(logits, targets), logits
 
     @torch.no_grad()
     def _evaluate_test_set(self):
