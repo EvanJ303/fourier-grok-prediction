@@ -29,8 +29,8 @@ class Trainer:
         self.model = model.to(self.device)
         self.optimizer = torch.optim.Adam(
             self.model.parameters(),
-            lr=training_config.get('learning_rate', 0.001),
-            weight_decay=training_config.get('weight_decay', 0.0),
+            lr=training_config.get('learning_rate'),
+            weight_decay=training_config.get('weight_decay'),
         )
 
         if isinstance(train_dataset, torch.Tensor):
