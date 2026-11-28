@@ -1,5 +1,6 @@
 import json
 from collections import deque
+from itertools import islice
 from pathlib import Path
 
 import torch
@@ -103,17 +104,22 @@ class Trainer:
             print(f'Step {self.step}, Test Loss: {self.eval_loss:.4f}, Test Accuracy: {self.eval_accuracy:.2%}')
 
     def train(self, num_epochs):
-        if num_epochs > 0:
-            self.checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
         for _ in range(num_epochs):
-            self.model.train()
-            for inputs, targets in self.train_loader:
-                self.train_step(inputs, targets)
+            self.train_epoch()
 
-            temporary_path = self.checkpoint_path.with_suffix(self.checkpoint_path.suffix + '.tmp')
-            try:
-                torch.save(self.model.state_dict(), temporary_path)
-                temporary_path.replace(self.checkpoint_path)
-            finally:
-                temporary_path.unlink(missing_ok=True)
-            print(f'Model checkpoint saved at {self.checkpoint_path}')
+    def train_epoch(self, *, max_steps=None):
+        """Train for one pass over the dataset, optionally capped by steps."""
+        self.checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+        self.model.train()
+        for inputs, targets in islice(self.train_loader, max_steps):
+            self.train_step(inputs, targets)
+
+        temporary_path = self.checkpoint_path.with_suffix(
+            self.checkpoint_path.suffix + '.tmp'
+        )
+        try:
+            torch.save(self.model.state_dict(), temporary_path)
+            temporary_path.replace(self.checkpoint_path)
+        finally:
+            temporary_path.unlink(missing_ok=True)
+        print(f'Model checkpoint saved at {self.checkpoint_path}')

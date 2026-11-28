@@ -28,9 +28,9 @@ def main():
     with config_path.open(encoding='utf-8') as config_file:
         training = json.load(config_file)['training']
 
-    num_epochs = training['num_epochs']
-    if type(num_epochs) is not int or num_epochs < 1:
-        raise ValueError('training.num_epochs must be a positive integer')
+    num_steps = training.get('num_steps')
+    if type(num_steps) is not int or num_steps < 1:
+        raise ValueError('training.num_steps must be a positive integer')
     if not training['data_path'].strip():
         raise ValueError('training.data_path must specify an output directory')
 
@@ -57,8 +57,10 @@ def main():
             'eval_loss', 'top_k_spectral_energy_concentration', 'normalized_spectral_entropy',
         ))
         metrics_file.flush()
-        for epoch in range(1, num_epochs + 1):
-            trainer.train(1)
+        epoch = 0
+        while trainer.step < num_steps:
+            epoch += 1
+            trainer.train_epoch(max_steps=num_steps - trainer.step)
             if trainer.eval_step != trainer.step:
                 trainer.evaluate_test_set()
 

@@ -11,13 +11,13 @@
     "weight_decay": 0.005,
     "data_path": "data",
     "train_fraction": 0.3,
-    "num_epochs": 10000,
+    "num_steps": 2200,
     "metrics_window": 50
   },
   "analysis": {
     "top_k": 5,
     "grokking_accuracy_threshold": 0.95,
     "spectral_emergence_threshold": 0.3,
-    "early_step": 1000
+    "early_step": 100
   }
 }
