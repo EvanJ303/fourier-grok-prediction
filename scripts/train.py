@@ -34,6 +34,7 @@ def run_trial(config_path, trials_dir, num_steps, train_fraction):
     trainer = Trainer(
         model, train_dataset, test_dataset,
         checkpoint_path=run_dir / 'model_checkpoint.pt', config_path=config_path,
+        evaluate_during_training=False,
     )
     run_dir.mkdir(parents=True)
     print(f'Saving training run to {run_dir}', flush=True)
@@ -48,9 +49,10 @@ def run_trial(config_path, trials_dir, num_steps, train_fraction):
         epoch = 0
         while trainer.step < num_steps:
             epoch += 1
-            trainer.train_epoch(max_steps=num_steps - trainer.step)
-            if trainer.eval_step != trainer.step:
-                trainer.evaluate_test_set()
+            trainer.train_epoch(
+                max_steps=num_steps - trainer.step, save_checkpoint=False,
+            )
+            trainer.evaluate_test_set()
 
             spectrum = power_spectrum(embedding_dft(model.embedding.weight.detach()))
             writer.writerow((
@@ -60,6 +62,8 @@ def run_trial(config_path, trials_dir, num_steps, train_fraction):
                 normalized_spectral_entropy(spectrum).item(),
             ))
             metrics_file.flush()
+
+    trainer.save_checkpoint()
 
 
 def main():

@@ -14,6 +14,7 @@ class Trainer:
     def __init__(
         self, model, train_dataset, test_dataset, batch_size=None, checkpoint_path=None,
         *, config_path: str | Path = DEFAULT_CONFIG_PATH,
+        evaluate_during_training: bool = True,
     ):
         if checkpoint_path is None:
             raise TypeError('checkpoint_path is required')
@@ -46,6 +47,7 @@ class Trainer:
 
         self.checkpoint_path = Path(checkpoint_path)
         self._train_metrics = deque(maxlen=metrics_window)
+        self._evaluate_during_training = evaluate_during_training
         self.step = 0
         self.train_loss = None
         self.train_accuracy = None
@@ -68,7 +70,7 @@ class Trainer:
         self.train_loss = sum(losses) / len(losses)
         self.train_accuracy = sum(accuracies) / len(accuracies)
         self.step += 1
-        if self.step % self._train_metrics.maxlen == 0:
+        if self._evaluate_during_training and self.step % self._train_metrics.maxlen == 0:
             self.evaluate_test_set()
 
     @torch.no_grad()
@@ -107,13 +109,16 @@ class Trainer:
         for _ in range(num_epochs):
             self.train_epoch()
 
-    def train_epoch(self, *, max_steps=None):
+    def train_epoch(self, *, max_steps=None, save_checkpoint=True):
         """Train for one pass over the dataset, optionally capped by steps."""
-        self.checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
         self.model.train()
         for inputs, targets in islice(self.train_loader, max_steps):
             self.train_step(inputs, targets)
+        if save_checkpoint:
+            self.save_checkpoint()
 
+    def save_checkpoint(self):
+        self.checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
         temporary_path = self.checkpoint_path.with_suffix(
             self.checkpoint_path.suffix + '.tmp'
         )
