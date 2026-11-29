@@ -203,4 +203,7 @@ __marimo__/
 .streamlit/secrets.toml
 
 # Project specific
-data/
+/data/*
+!/data/results/
+*.pt
+*.pth
