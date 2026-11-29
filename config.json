@@ -12,7 +12,8 @@
     "data_path": "data",
     "train_fraction": 0.3,
     "num_steps": 2200,
-    "metrics_window": 50
+    "metrics_window": 50,
+    "num_trials": 20
   },
   "analysis": {
     "top_k": 5,
