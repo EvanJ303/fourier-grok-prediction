@@ -10,8 +10,8 @@
     "learning_rate": 0.001,
     "weight_decay": 0.005,
     "data_path": "data",
-    "train_fraction": 0.3,
-    "num_steps": 2200,
+    "train_fraction": 0.35,
+    "num_steps": 3000,
     "metrics_window": 50,
     "num_trials": 20
   },
