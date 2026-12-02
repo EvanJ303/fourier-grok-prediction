@@ -8,17 +8,17 @@
   "training": {
     "batch_size": 512,
     "learning_rate": 0.001,
-    "weight_decay": 0.005,
+    "weight_decay": 2.0,
     "data_path": "data",
     "train_fraction": 0.35,
     "num_steps": 3000,
     "metrics_window": 50,
-    "num_trials": 20
+    "num_trials": 50
   },
   "analysis": {
     "top_k": 5,
     "grokking_accuracy_threshold": 0.95,
     "spectral_emergence_threshold": 0.3,
-    "early_step": 100
+    "early_step": 300
   }
 }
