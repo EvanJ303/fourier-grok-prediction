@@ -81,6 +81,7 @@ def main():
         trials, fourier_dir, loss_prediction_dir, combined_prediction_dir,
         analysis['grokking_accuracy_threshold'],
         analysis['spectral_emergence_threshold'], early_step,
+        performance_dir=performance_dir,
     )
     print(f'Saved plots for {len(trials)} trials to {results_dir}')
 

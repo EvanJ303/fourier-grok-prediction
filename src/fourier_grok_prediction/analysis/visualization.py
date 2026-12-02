@@ -1,6 +1,6 @@
 from bisect import bisect_left
 from collections.abc import Sequence
-from statistics import StatisticsError, correlation, median
+from statistics import StatisticsError, correlation, mean, median
 
 import matplotlib.pyplot as plt
 import torch
@@ -128,8 +128,7 @@ def value_at_step(steps, values, step):
 def save_plot(figure, path):
     try:
         with plt.rc_context({'pdf.fonttype': 42}):
-            figure.savefig(path, dpi=300, facecolor='white')
-            figure.savefig(path.with_suffix('.pdf'), facecolor='white')
+            figure.savefig(path, facecolor='white')
     finally:
         plt.close(figure)
 
@@ -169,7 +168,7 @@ def plot_trials(trials, results_dir):
         ax.set_title(title, loc='left', fontsize=9)
         if len(columns) == 2:
             ax.legend(handles=handles, frameon=False, fontsize=9)
-        save_plot(figure, results_dir / f'{filename}.png')
+        save_plot(figure, results_dir / f'{filename}.pdf')
 
 
 def _pearson_label(x, y):
@@ -177,6 +176,26 @@ def _pearson_label(x, y):
         return f"Pearson's r = {correlation(x, y):.3f}"
     except StatisticsError:
         return "Pearson's r undefined"
+
+
+def _plot_time_distribution(times, trial_count, label, color, path):
+    figure, ax = _figure()
+    _style_axes(ax)
+    if times:
+        average = mean(times)
+        ax.hist(times, bins='auto', color=color, edgecolor='white')
+        ax.axvline(average, color='#303840', linestyle='--', linewidth=1.4,
+                   label=f'Mean = {average:,.1f} steps')
+        ax.legend(frameon=False, fontsize=9)
+    else:
+        ax.text(0.5, 0.5, 'No trials reached the threshold', transform=ax.transAxes,
+                ha='center', va='center', fontsize=9)
+    ax.set(xlabel=f'{label} (training step)', ylabel='Trials')
+    ax.set_title(f'{len(times)} of {trial_count} trials reached the threshold',
+                 loc='left', fontsize=9)
+    ax.xaxis.set_major_locator(MaxNLocator(nbins=5, integer=True))
+    ax.yaxis.set_major_locator(MaxNLocator(nbins=5, integer=True))
+    save_plot(figure, path)
 
 
 def _plot_points(ax, x, y, empty_label):
@@ -196,6 +215,8 @@ def plot_grokking_times(
     grokking_threshold,
     emergence_threshold,
     early_step,
+    *,
+    performance_dir=None,
 ):
     comparisons = (
         (fourier_dir, 'early_spectral_concentration',
@@ -215,13 +236,18 @@ def plot_grokking_times(
     points = [[] for _ in comparisons]
     regression_rows = []
     actual_times = []
+    emergence_times = []
+    grokking_times = []
     for _, series in trials:
         steps = series['step']
         concentration = series[CONCENTRATION]
+        emergence = first_crossing(steps, concentration, emergence_threshold)
+        if emergence is not None:
+            emergence_times.append(emergence)
         grokking = first_crossing(steps, series['eval_accuracy'], grokking_threshold)
         if grokking is None:
             continue
-        emergence = first_crossing(steps, concentration, emergence_threshold)
+        grokking_times.append(grokking)
         early_concentration = value_at_step(steps, concentration, early_step)
         early_entropy = value_at_step(steps, series[ENTROPY], early_step)
         elapsed_steps = early_step - steps[0]
@@ -258,9 +284,14 @@ def plot_grokking_times(
             ax.xaxis.set_major_locator(MaxNLocator(nbins=5, integer=True))
         if percent:
             ax.xaxis.set_major_formatter(PercentFormatter(xmax=1))
-        save_plot(figure, output_dir / f'grokking_time_vs_{filename}.png')
+        save_plot(figure, output_dir / f'grokking_time_vs_{filename}.pdf')
 
     plot_combined_predictions(regression_rows, actual_times, combined_prediction_dir)
+    if performance_dir is not None:
+        _plot_time_distribution(emergence_times, len(trials), 'Spectral emergence time',
+                                SPECTRAL_COLOR, performance_dir / 'spectral_emergence_time.pdf')
+        _plot_time_distribution(grokking_times, len(trials), 'Grokking time',
+                                TRAIN_COLOR, performance_dir / 'grokking_time.pdf')
 
 
 def plot_combined_predictions(rows, actual_times, output_dir):
@@ -272,6 +303,7 @@ def plot_combined_predictions(rows, actual_times, output_dir):
         figure, ax = _figure()
         _style_axes(ax)
         predicted_times = []
+        r_squared_label = 'R² undefined'
         if rows:
             features = torch.tensor(rows, dtype=torch.float64)[:, :feature_count]
             actual = torch.tensor(actual_times, dtype=torch.float64)
@@ -279,6 +311,10 @@ def plot_combined_predictions(rows, actual_times, output_dir):
             coefficients = torch.linalg.lstsq(design, actual, driver='gelsd').solution
             predicted = design @ coefficients
             predicted_times = predicted.tolist()
+            if actual.min() != actual.max():
+                residual_sum = (actual - predicted).square().sum()
+                total_sum = (actual - actual.mean()).square().sum()
+                r_squared_label = f'R² = {1 - residual_sum / total_sum:.3f}'
             lower = min(actual.min().item(), predicted.min().item())
             upper = max(actual.max().item(), predicted.max().item())
             padding = max((upper - lower) * 0.06, 1)
@@ -293,6 +329,6 @@ def plot_combined_predictions(rows, actual_times, output_dir):
         ax.set(xlabel='Actual grokking time (training step)',
                ylabel='Predicted grokking time (training step)')
         ax.set_title(f'{label}\nIn-sample fit | {len(rows)} trials | '
-                     f'{_pearson_label(actual_times, predicted_times)}',
+                     f'{_pearson_label(actual_times, predicted_times)} | {r_squared_label}',
                      loc='left', fontsize=9)
-        save_plot(figure, output_dir / f'predicted_vs_actual_grokking_time_{filename}.png')
+        save_plot(figure, output_dir / f'predicted_vs_actual_grokking_time_{filename}.pdf')

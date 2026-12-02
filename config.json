@@ -13,7 +13,7 @@
     "train_fraction": 0.35,
     "num_steps": 3000,
     "metrics_window": 50,
-    "num_trials": 50
+    "num_trials": 75
   },
   "analysis": {
     "top_k": 5,
