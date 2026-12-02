@@ -207,6 +207,21 @@ def _plot_points(ax, x, y, empty_label):
                 ha='center', va='center', fontsize=9)
 
 
+def _plot_spectral_correlation(trials, fourier_dir):
+    entropy = [value for _, series in trials for value in series[ENTROPY]]
+    concentration = [value for _, series in trials for value in series[CONCENTRATION]]
+    figure, ax = _figure()
+    _style_axes(ax)
+    ax.scatter(entropy, concentration, s=12, color=SPECTRAL_COLOR, alpha=0.35,
+               edgecolors='none', rasterized=True)
+    ax.set(xlabel='Normalized spectral entropy',
+           ylabel='Top-k spectral energy concentration')
+    ax.yaxis.set_major_formatter(PercentFormatter(xmax=1, decimals=0))
+    ax.set_title(f'{len(entropy):,} checkpoints across {len(trials)} trials\n'
+                 f'{_pearson_label(entropy, concentration)}', loc='left', fontsize=9)
+    save_plot(figure, fourier_dir / 'spectral_concentration_vs_entropy.pdf')
+
+
 def plot_grokking_times(
     trials,
     fourier_dir,
@@ -286,6 +301,7 @@ def plot_grokking_times(
             ax.xaxis.set_major_formatter(PercentFormatter(xmax=1))
         save_plot(figure, output_dir / f'grokking_time_vs_{filename}.pdf')
 
+    _plot_spectral_correlation(trials, fourier_dir)
     plot_combined_predictions(regression_rows, actual_times, combined_prediction_dir)
     if performance_dir is not None:
         _plot_time_distribution(emergence_times, len(trials), 'Spectral emergence time',
