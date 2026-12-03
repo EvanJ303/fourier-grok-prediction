@@ -328,7 +328,7 @@ def plot_combined_predictions(rows, actual_times, output_dir):
         ax.yaxis.set_major_locator(MaxNLocator(nbins=4, integer=True, prune='both'))
         ax.set(xlabel='Actual grokking time (training step)',
                ylabel='Predicted grokking time (training step)')
-        ax.set_title(f'{label}\nIn-sample fit | {len(rows)} trials | '
+        ax.set_title(f'{label}\nIn-sample fit | {len(rows)} trials\n'
                      f'{_pearson_label(actual_times, predicted_times)} | {r_squared_label}',
                      loc='left', fontsize=9)
         save_plot(figure, output_dir / f'predicted_vs_actual_grokking_time_{filename}.pdf')
